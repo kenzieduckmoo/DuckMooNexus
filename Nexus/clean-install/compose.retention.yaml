@@ -1,0 +1,10 @@
+services:
+  market-retention:
+    image: duckmoo-nexus-clean-ingest
+    entrypoint: ["python", "market_retention.py"]
+    environment:
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@postgres/nexus
+      NEXUS_ACTIVE_MARKET_DAYS: ${NEXUS_ACTIVE_MARKET_DAYS:-14}
+    depends_on:
+      postgres:
+        condition: service_healthy

@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Nexus Crafting Desk from current captures
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/duckmoo-nexus-clean
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.crafting.yaml run --rm --no-deps -T crafting-refresh

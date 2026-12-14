@@ -1,8 +1,9 @@
 [Unit]
-Description=Check Nexus AH collection and retry schedules
+Description=Poll Blizzard for new Nexus data
+
 [Timer]
 OnBootSec=2min
-OnUnitInactiveSec=5min
-Persistent=true
+OnUnitInactiveSec=10min
+
 [Install]
 WantedBy=timers.target

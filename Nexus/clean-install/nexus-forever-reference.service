@@ -1,0 +1,10 @@
+[Unit]
+Description=DuckMoo Nexus Forever item references and public character profiles
+After=docker.service network-online.target
+Requires=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/duckmoo-nexus-clean
+ExecStart=/usr/bin/docker compose --ansi never -f compose.yaml -f compose.forever.yaml run --rm --no-deps forever-api
+ExecStart=/usr/bin/docker compose --ansi never -f compose.yaml -f compose.forever.yaml run --rm --no-deps forever-characters
+TimeoutStartSec=600

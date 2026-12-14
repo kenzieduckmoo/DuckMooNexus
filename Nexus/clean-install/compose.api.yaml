@@ -6,6 +6,7 @@ services:
     env_file: [./api.env]
     environment:
       DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@postgres/nexus
+      NEXUS_API_RAW_DAYS: ${NEXUS_API_RAW_DAYS:-0}
     volumes:
       - /var/lib/duckmoo-nexus-api:/api-archive
     depends_on:

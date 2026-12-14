@@ -1,0 +1,10 @@
+[Unit]
+Description=Trim DuckMoo Nexus query-ready auction history while keeping compressed source archives
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/duckmoo-nexus-clean
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.retention.yaml run --rm -T market-retention
+TimeoutStartSec=12h

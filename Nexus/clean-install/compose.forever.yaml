@@ -1,0 +1,21 @@
+services:
+  forever-characters:
+    image: duckmoo-nexus-clean-ingest
+    entrypoint: ["python", "/app/forever_character_worker.py"]
+    command: ["--region", "us", "--limit", "4"]
+    env_file: [./api.env]
+    environment:
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@postgres/nexus
+    depends_on:
+      postgres:
+        condition: service_healthy
+  forever-api:
+    image: duckmoo-nexus-clean-ingest
+    entrypoint: ["python", "/app/forever_api_worker.py"]
+    command: ["--region", "us", "--limit", "30"]
+    env_file: [./api.env]
+    environment:
+      DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@postgres/nexus
+    depends_on:
+      postgres:
+        condition: service_healthy

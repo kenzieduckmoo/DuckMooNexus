@@ -3,6 +3,8 @@ from datetime import datetime
 import math
 
 def decode_cbor(blob):
+    if not isinstance(blob, (bytes, str)):
+        raise ValueError('Expected Auctionator CBOR bytes')
     data=blob.encode('latin1') if isinstance(blob,str) else blob
     pos=0
     def take(n):
@@ -30,6 +32,38 @@ def decode_cbor(blob):
     if pos!=len(data): raise ValueError('Trailing Auctionator CBOR data')
     return value
 
+
+def text_key(key):
+    return key.decode('utf-8') if isinstance(key, bytes) else str(key)
+
+
+def realm_items(raw):
+    """Read both the original realm blob and v8 split Lua/CBOR shards."""
+    records = decode_cbor(raw) if isinstance(raw, (bytes, str)) else raw
+    if not isinstance(records, dict):
+        raise ValueError('Invalid Auctionator realm record')
+    version = records.get('version', records.get(b'version'))
+    split = records.get('serialized', records.get(b'serialized')) is True
+    if version != 2 and not (split and version is None):
+        raise ValueError('Unsupported Auctionator realm record version')
+    shards = (value for key, value in records.items() if type(key) is int) if split else (records,)
+    for shard in shards:
+        items = decode_cbor(shard) if isinstance(shard, (bytes, str)) else shard
+        if not isinstance(items, dict):
+            raise ValueError('Invalid Auctionator price shard')
+        for key, row in items.items():
+            key = text_key(key)
+            if key in ('version', 'serialized'):
+                continue
+            row = decode_cbor(row) if isinstance(row, (bytes, str)) else row
+            if not isinstance(row, dict):
+                raise ValueError('Invalid Auctionator item record')
+            yield key, {
+                text_key(field): {text_key(day): value for day, value in value.items()}
+                if isinstance(value, dict) else value
+                for field, value in row.items()
+            }
+
 def auctionator_prices(database,market):
     if database.get('__dbversion')!=8: raise ValueError('Unsupported Auctionator database version')
     result={'commodities':{},'realms':{},'entries':0,'warnings':[]}
@@ -38,15 +72,11 @@ def auctionator_prices(database,market):
     for realm,raw in database.items():
         if realm=='__dbversion':continue
         try:
-            records=decode_cbor(raw) if isinstance(raw,str) else raw
+            records=list(realm_items(raw))
         except ValueError:
             result['warnings'].append(f'No readable saved price table for {realm}; that realm was skipped. Other price tables can still be imported.');continue
-        if not isinstance(records,dict):
-            result['warnings'].append(f'No readable saved price table for {realm}; that realm was skipped. Other price tables can still be imported.');continue
-        for key,row in records.items():
+        for key,row in records:
             if not str(key).isdigit():continue # Never collapse gear or pet variants.
-            if isinstance(row,str):row=decode_cbor(row)
-            if not isinstance(row,dict):continue
             price=row.get('m')
             days=[int(day) for day in row.get('h',{}) if str(day).isdigit()]
             if not days or not isinstance(price,(int,float)) or not math.isfinite(price) or price<=0:continue

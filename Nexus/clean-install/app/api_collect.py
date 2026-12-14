@@ -138,6 +138,8 @@ def ingest_api(conn, archive, meta):
                             item = auction['item']
                             copy.write_row((snapshot,auction['id'],item['id'],json.dumps(item),auction['quantity'],
                                             auction.get('unit_price'),auction.get('buyout'),auction.get('bid'),auction.get('time_left')))
+                if meta['scope'] == 'commodities':
+                    conn.execute('SELECT nexus.record_commodity_day(%s)', (snapshot,))
         elif meta['status']==304:
             result=conn.execute('SELECT id FROM nexus.api_snapshots WHERE region=%s AND scope=%s AND sha256=%s ORDER BY fetched_at DESC LIMIT 1',
                                 (meta['region'],meta['scope'],meta.get('previous_sha256'))).fetchone()

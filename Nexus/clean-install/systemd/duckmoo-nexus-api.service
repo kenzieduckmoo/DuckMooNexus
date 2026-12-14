@@ -1,9 +1,10 @@
 [Unit]
-Description=DuckMoo Nexus Blizzard AH collection
-Requires=docker.service
+Description=DuckMoo Nexus Blizzard auction and character imports
 After=docker.service network-online.target
+Requires=docker.service
+
 [Service]
 Type=oneshot
 WorkingDirectory=/opt/duckmoo-nexus-clean
-ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.api.yaml run --rm -T api
-TimeoutStartSec=1800
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.api.yaml run --rm --no-deps -T api
+ExecStart=/usr/bin/docker compose -f compose.yaml -f compose.characters.yaml run --rm --no-deps -T character-api

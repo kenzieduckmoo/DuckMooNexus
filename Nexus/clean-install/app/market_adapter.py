@@ -1,6 +1,6 @@
 """Auctionator day buckets and TSM downloaded quotes, retaining exact identities."""
 from datetime import datetime, timezone
-from auctionator_codec import decode_cbor
+from auctionator_codec import realm_items
 
 # Auctionator's epoch is local Jan 1 2020 midnight. This account uses Chicago.
 # Its day counter advances every 86400 seconds, not civil midnights across DST.
@@ -14,15 +14,7 @@ def auctionator_rows(data):
     for realm, blob in db.items():
         if realm == b'__dbversion':
             continue
-        records = decode_cbor(blob)
-        if records.get('version')!=2:
-            raise ValueError('Unsupported Auctionator realm record version')
-        for key, row in records.items():
-            if key=='version':continue
-            if isinstance(row, str):
-                row = decode_cbor(row)
-            if not isinstance(row, dict):
-                raise ValueError('Invalid Auctionator item record')
+        for key, row in realm_items(blob):
             # Preserve variants and realm labels exactly, no guessed commodity scope.
             scope = realm.decode('utf-8')
             def mapping(key):

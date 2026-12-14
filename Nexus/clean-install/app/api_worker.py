@@ -42,6 +42,28 @@ def replay_pending(conn, archive):
                               'status': 'error_'+type(exc).__name__}), flush=True)
 
 
+def prune_raw_auction_archive(conn, archive, at):
+    days = int(os.environ.get('NEXUS_API_RAW_DAYS', '0'))
+    if days <= 0:
+        return
+    cutoff = at - timedelta(days=days)
+    protected = set()
+    for pending in archive.glob('pending-*.json'):
+        try:
+            digest = json.loads(pending.read_text()).get('sha256')
+        except (OSError, ValueError):
+            return
+        if digest:
+            protected.add(digest)
+    conn.execute("""UPDATE nexus.api_snapshots SET raw_gzip=decode('','hex')
+                    WHERE fetched_at<%s AND octet_length(raw_gzip)>0
+                      AND NOT (sha256=ANY(%s::text[]))""", (cutoff, list(protected)))
+    for capture in archive.glob('*.json.gz'):
+        digest = capture.name.removesuffix('.json.gz')
+        if digest not in protected and capture.stat().st_mtime < cutoff.timestamp():
+            capture.unlink()
+
+
 def run(region, realms, archive):
     scopes = [('commodities', None)] + [(f'connected-realm:{r}', r) for r in sorted(set(realms))]
     with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as conn:
@@ -91,6 +113,7 @@ def run(region, realms, archive):
             print(json.dumps({'icons_enriched':enrich_media(conn,region,bearer)}),flush=True)
         except Exception as exc:
             print(json.dumps({'name_enrichment':'error_'+type(exc).__name__}),flush=True)
+        prune_raw_auction_archive(conn, archive, datetime.now(timezone.utc))
 
 
 if __name__ == '__main__':

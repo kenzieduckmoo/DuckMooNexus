@@ -49,11 +49,17 @@ try {
     }
     $previouslyCommitted = $committed.Count
     $count = 0
+    $failed = @()
     foreach ($packet in $packets) {
         if ($committed.Contains([string]$packet.hash)) { continue }
-        $receipt = Invoke-SyncSsh -Config $config -Command "put $($packet.hash) $($packet.bytes)" -InputFile $packet.path | ConvertFrom-Json
-        if ($receipt.sha256 -ne $packet.hash -or $receipt.status -notin @('imported','already_imported','archived')) {
-            throw "Server did not commit packet $($packet.hash)"
+        try {
+            $receipt = Invoke-SyncSsh -Config $config -Command "put $($packet.hash) $($packet.bytes)" -InputFile $packet.path | ConvertFrom-Json
+            if ($receipt.sha256 -ne $packet.hash -or $receipt.status -notin @('imported','already_imported','archived')) {
+                throw "Server did not commit packet $($packet.hash)"
+            }
+        } catch {
+            $failed += @{hash=$packet.hash; error=$_.ToString()}
+            continue
         }
         [void]$committed.Add([string]$packet.hash)
         $count++
@@ -70,8 +76,12 @@ try {
         $omniAck = @{ status='retained'; error=$_.ToString() }
         Add-Content -LiteralPath (Join-Path $state 'sync.log') -Value "$([DateTime]::UtcNow.ToString('o')) Omni receipt deferred; local journal retained"
     }
-    @{ success=$true; at=[DateTime]::UtcNow.ToString('o'); packets=$count; alreadyCommitted=$previouslyCommitted; omniAck=$omniAck } |
+    @{ success=($failed.Count -eq 0); at=[DateTime]::UtcNow.ToString('o'); packets=$count; alreadyCommitted=$previouslyCommitted; failedPackets=$failed; omniAck=$omniAck } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $state 'last-result.json') -Encoding UTF8
+    if ($failed.Count -gt 0) {
+        Add-Content -LiteralPath (Join-Path $state 'sync.log') -Value "$([DateTime]::UtcNow.ToString('o')) PARTIAL $count packets uploaded; $($failed.Count) queued for retry"
+        exit 1
+    }
     Add-Content -LiteralPath (Join-Path $state 'sync.log') -Value "$([DateTime]::UtcNow.ToString('o')) OK $count packets uploaded; $previouslyCommitted already committed"
 } catch {
     $message = $_.ToString()

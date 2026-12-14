@@ -26,15 +26,10 @@ export async function buyingAdvisor(days:number,horizon:number){
    FROM nexus.current_inventory WHERE namespace=$1 AND item_id=b.item_id) inv ON true
  ORDER BY b.purchase_days DESC,b.orders DESC,b.units DESC LIMIT 60`,[account,days]);
  const ids=purchases.map(r=>Number(r.item_id));
- const history=ids.length?await rows(`WITH snapshots AS (
-   SELECT id,coalesce(source_modified_at,fetched_at) AS at FROM nexus.api_snapshots
-   WHERE region='us' AND scope='commodities' AND fetched_at>=now()-interval '56 days' AND fetched_at<=now()),
- points AS (SELECT a.item_id,s.at,min(a.unit_price_copper)::numeric AS price
-   FROM snapshots s JOIN nexus.auction_listings a ON a.snapshot_id=s.id AND a.item_id=ANY($1::bigint[]) AND a.unit_price_copper>0
-   GROUP BY a.item_id,s.at HAVING count(DISTINCT a.item_variant)=1),
- daily AS (SELECT item_id,(at AT TIME ZONE 'America/Chicago')::date AS day,
-   percentile_cont(.5) WITHIN GROUP(ORDER BY price) AS price,count(*)::int AS samples
-   FROM points GROUP BY 1,2)
- SELECT item_id,day::text,extract(dow FROM day)::int AS weekday,price,samples FROM daily ORDER BY day`,[ids]):[];
- return {items:purchases.map(p=>buyingPlan(p,history.filter(h=>h.item_id===p.item_id),horizon,days)),days,horizon,timezone:'America/Chicago',asOf:new Date().toISOString()};
+ const history=ids.length?await rows(`SELECT item_id,day::text,extract(dow FROM day)::int AS weekday,
+   price_copper AS price,sampled_at,1 AS samples FROM nexus.commodity_daily_prices
+   WHERE region='us' AND item_id=ANY($1::bigint[])
+     AND day BETWEEN (now() AT TIME ZONE 'America/Chicago')::date-55 AND (now() AT TIME ZONE 'America/Chicago')::date
+   ORDER BY day`,[ids]):[];
+ return {items:purchases.map(p=>buyingPlan(p,history.filter(h=>String(h.item_id)===String(p.item_id)),horizon,days)),days,horizon,timezone:'America/Chicago',asOf:new Date().toISOString()};
 }

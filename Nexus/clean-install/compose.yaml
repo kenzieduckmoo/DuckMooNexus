@@ -20,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgresql://nexus:${POSTGRES_PASSWORD}@postgres/nexus
       GF_DB_PASSWORD: ${GF_DB_PASSWORD}
+      NEXUS_ACTIVE_MARKET_DAYS: ${NEXUS_ACTIVE_MARKET_DAYS:-14}
+      NEXUS_MARKET_FIRST_PROVENANCE: ${NEXUS_MARKET_FIRST_PROVENANCE:-0}
     volumes:
       - /var/lib/duckmoo-nexus-sources:/sources:ro
     depends_on:
